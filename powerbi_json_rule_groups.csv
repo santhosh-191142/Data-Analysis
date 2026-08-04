@@ -1,0 +1,12 @@
+rule_group,alert_count
+windows,1367
+windows_security,1359
+syscheck,621
+fim_alerts,621
+fim_modified,618
+virustotal,358
+ powershell,8
+ossec,1
+fim_new_file,1
+fim_deleted,1
+fim_linux_etc,1

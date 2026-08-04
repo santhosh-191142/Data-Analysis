@@ -1,0 +1,10 @@
+rule_description,alert_count
+Windows audit failure event,1359
+FIM: File modified in monitored directory.,618
+VirusTotal: Error: Public API request rate limit reached,196
+VirusTotal: Alert - No records in VirusTotal database,162
+Powershell script querying system environment variables,8
+Wazuh agent started.,1
+FIM: New file added to monitored directory.,1
+FIM: File deleted from monitored directory.,1
+FIM: Change detected in /etc - potential system config tampering.,1

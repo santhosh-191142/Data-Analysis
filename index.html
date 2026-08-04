@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wazuh API Fixer - 192.168.0.159</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="container">
+    <!-- Header -->
+    <header>
+      <div class="brand">
+        <div class="brand-icon">W</div>
+        <div class="brand-title">
+          <h1>Wazuh Diagnostic Console</h1>
+          <p>API Connection Troubleshooter</p>
+        </div>
+      </div>
+      <div class="target-badge">
+        <div class="pulse-dot" style="background: var(--green-success); box-shadow: 0 0 10px var(--green-success);"></div>
+        <span>Wazuh API (Port 55000): <strong style="color: var(--green-success)">ONLINE & RESPONDING</strong></span>
+      </div>
+    </header>
+
+    <!-- Alert Banner -->
+    <div class="alert-banner" style="border-left-color: var(--green-success); background: rgba(16, 185, 129, 0.08);">
+      <div class="alert-icon">✅</div>
+      <div class="alert-content">
+        <h3 style="color: var(--green-success);">Success: The Wazuh Manager API is now ONLINE!</h3>
+        <p>
+          Our live probe to <code>https://192.168.0.159:55000</code> confirmed that the server is now accepting connections. 
+          The API returned a <code>401 Unauthorized</code> error, which is the correct and expected behavior when probing without a token.
+        </p>
+      </div>
+    </div>
+
+    <!-- Fix Steps -->
+    <h2 class="section-title"><span>Next Steps</span> (Finalize Dashboard Setup)</h2>
+    <div class="step-container">
+
+      <!-- Step 1 -->
+      <div class="step-card">
+        <div class="step-number">1</div>
+        <div class="step-body">
+          <h4>Refresh the Dashboard Connection</h4>
+          <p>Go to your browser and open the Wazuh Dashboard at <code>https://192.168.0.159/</code>.</p>
+          <p>On the <strong>API Connections</strong> screen, click <strong>Check connection</strong> (or the refresh icon). The status should now change to <strong>🟢 Online</strong>.</p>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="step-card">
+        <div class="step-number">2</div>
+        <div class="step-body">
+          <h4>What if it still says Offline?</h4>
+          <p>If the API is running (as we confirmed) but the dashboard still says Offline, it means the password is incorrect. You need to update the API credentials in the Dashboard UI:</p>
+          <ul style="color: var(--text-secondary); margin-left: 1.5rem; margin-top: 0.5rem; font-size: 0.95rem;">
+            <li>Click the <strong>Edit (Pencil)</strong> icon next to the API connection.</li>
+            <li>Ensure the username is <code>wazuh-wui</code>.</li>
+            <li>Update the password to your configured API password.</li>
+            <li>Click <strong>Save</strong> and test again.</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      <p>Wazuh Dashboard Troubleshooter &bull; Target IP: <strong>192.168.0.159</strong> &bull; Antigravity Pair Programmer</p>
+    </footer>
+
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

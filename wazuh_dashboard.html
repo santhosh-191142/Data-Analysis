@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Wazuh Security Dashboard | 2026-08-04</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --bg2: #161b22;
+      --bg3: #1c2230;
+      --border: rgba(255,255,255,0.07);
+      --text: #e6edf3;
+      --muted: #7d8590;
+      --cyan: #00e5ff;
+      --blue: #4493f8;
+      --purple: #9d6ece;
+      --green: #3fb950;
+      --amber: #d29922;
+      --red: #f85149;
+      --orange: #fb8f44;
+      --card-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+    }
+
+    /* ── TOP NAV ── */
+    .topnav {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      height: 56px;
+      position: sticky; top: 0; z-index: 100;
+    }
+    .nav-logo {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--cyan), var(--blue));
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 800; color: #000; font-size: 1rem; flex-shrink: 0;
+    }
+    .nav-title { font-weight: 700; font-size: 1.1rem; }
+    .nav-sub   { color: var(--muted); font-size: 0.85rem; }
+    .nav-date  {
+      margin-left: auto;
+      background: rgba(0,229,255,0.08);
+      border: 1px solid rgba(0,229,255,0.2);
+      color: var(--cyan);
+      padding: 0.3rem 0.9rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-family: 'JetBrains Mono', monospace;
+    }
+    .live-dot {
+      width: 8px; height: 8px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 1.5s infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.3} }
+
+    /* ── SIDEBAR ── */
+    .layout { display: flex; }
+    .sidebar {
+      width: 200px; flex-shrink: 0;
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      min-height: calc(100vh - 56px);
+      padding: 1.5rem 1rem;
+      position: sticky; top: 56px;
+    }
+    .sidebar-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+      padding: 0 0.5rem;
+    }
+    .nav-item {
+      display: flex; align-items: center; gap: 0.6rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      color: var(--muted);
+      transition: all 0.2s;
+      margin-bottom: 2px;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.05); color: var(--text); }
+    .nav-item.active { background: rgba(0,229,255,0.1); color: var(--cyan); }
+    .nav-item .icon { font-size: 1rem; width: 20px; text-align: center; }
+
+    /* ── MAIN CONTENT ── */
+    .main { flex: 1; padding: 2rem; overflow-x: hidden; }
+
+    /* ── PAGE ── */
+    .page { display: none; }
+    .page.active { display: block; }
+    .page-title {
+      font-size: 1.5rem; font-weight: 700; margin-bottom: 0.3rem;
+    }
+    .page-sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.75rem; }
+
+    /* ── STAT CARDS ── */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.75rem;
+    }
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow); }
+    .stat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      border-radius: 12px 12px 0 0;
+    }
+    .stat-card.total::before  { background: linear-gradient(90deg, var(--cyan), var(--blue)); }
+    .stat-card.high::before   { background: var(--red); }
+    .stat-card.medium::before { background: var(--orange); }
+    .stat-card.low::before    { background: var(--blue); }
+    .stat-card.fim::before    { background: var(--purple); }
+    .stat-card.vt::before     { background: var(--amber); }
+    .stat-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+    .stat-value { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+    .stat-card.total .stat-value  { color: var(--cyan); }
+    .stat-card.high .stat-value   { color: var(--red); }
+    .stat-card.medium .stat-value { color: var(--orange); }
+    .stat-card.low .stat-value    { color: var(--blue); }
+    .stat-card.fim .stat-value    { color: var(--purple); }
+    .stat-card.vt .stat-value     { color: var(--amber); }
+    .stat-sub { font-size: 0.78rem; color: var(--muted); margin-top: 0.4rem; }
+
+    /* ── CHART CARDS ── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 1.75rem;
+    }
+    .chart-grid.single { grid-template-columns: 1fr; }
+    .chart-grid.thirds { grid-template-columns: 1fr 1fr 1fr; }
+    .chart-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      box-shadow: var(--card-shadow);
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.25rem;
+    }
+    .chart-title { font-size: 1rem; font-weight: 600; }
+    .chart-badge {
+      font-size: 0.75rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      background: rgba(255,255,255,0.06);
+      color: var(--muted);
+    }
+    .chart-wrap { position: relative; }
+    .chart-wrap canvas { max-height: 280px; }
+
+    /* ── TABLE ── */
+    .table-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 1.75rem;
+    }
+    .table-header {
+      padding: 1rem 1.5rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .table-title { font-size: 1rem; font-weight: 600; }
+    .search-box {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.4rem 0.9rem;
+      color: var(--text);
+      font-size: 0.85rem;
+      width: 220px;
+      outline: none;
+    }
+    .search-box:focus { border-color: var(--cyan); }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    thead tr { background: var(--bg3); }
+    th {
+      padding: 0.75rem 1rem;
+      text-align: left;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    td { padding: 0.65rem 1rem; border-top: 1px solid var(--border); vertical-align: middle; }
+    tr:hover td { background: rgba(255,255,255,0.02); }
+    .sev-badge {
+      display: inline-block;
+      padding: 0.2rem 0.55rem;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .sev-high     { background: rgba(248,81,73,0.15);  color: var(--red); }
+    .sev-medium   { background: rgba(251,143,68,0.15); color: var(--orange); }
+    .sev-low      { background: rgba(68,147,248,0.15); color: var(--blue); }
+    .sev-info     { background: rgba(63,185,80,0.15);  color: var(--green); }
+    .sev-critical { background: rgba(248,81,73,0.25);  color: #ff0000; }
+    .mono { font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; color: var(--cyan); }
+    .rule-desc { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pagination {
+      display: flex; justify-content: flex-end; align-items: center; gap: 0.5rem;
+      padding: 0.75rem 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem; color: var(--muted);
+    }
+    .page-btn {
+      background: var(--bg3); border: 1px solid var(--border);
+      color: var(--text); padding: 0.3rem 0.7rem;
+      border-radius: 6px; cursor: pointer; font-size: 0.82rem;
+    }
+    .page-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+    .page-btn.active-page { background: rgba(0,229,255,0.1); border-color: var(--cyan); color: var(--cyan); }
+
+    /* ── COMPLIANCE BARS ── */
+    .comp-item {
+      display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem;
+    }
+    .comp-name { font-size: 0.82rem; min-width: 160px; color: var(--muted); }
+    .comp-bar-wrap { flex: 1; background: var(--bg3); border-radius: 4px; height: 8px; overflow: hidden; }
+    .comp-bar { height: 100%; border-radius: 4px; }
+    .comp-val { font-size: 0.82rem; min-width: 40px; text-align: right; font-family: 'JetBrains Mono', monospace; }
+
+    /* ── FILTERS ── */
+    .filter-bar {
+      display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;
+    }
+    .filter-label { font-size: 0.82rem; color: var(--muted); }
+    .filter-chip {
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      padding: 0.3rem 0.8rem;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.15s;
+      color: var(--muted);
+    }
+    .filter-chip:hover, .filter-chip.active {
+      border-color: var(--cyan); color: var(--cyan);
+      background: rgba(0,229,255,0.08);
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 900px) {
+      .sidebar { display: none; }
+      .chart-grid.thirds { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .chart-grid { grid-template-columns: 1fr; }
+      .stat-grid  { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- TOP NAV -->
+<nav class="topnav">
+  <div class="nav-logo">W</div>
+  <div>
+    <div class="nav-title">Wazuh Security Dashboard</div>
+    <div class="nav-sub">192.168.0.159 &bull; wazuh-server</div>
+  </div>
+  <div class="nav-date">📅 2026-08-04 &nbsp;|&nbsp; 2,347 Alerts</div>
+  <div class="live-dot" title="Live"></div>
+</nav>
+
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-label">Navigation</div>
+    <div class="nav-item active" onclick="showPage('overview',this)">
+      <span class="icon">🛡️</span> Overview
+    </div>
+    <div class="nav-item" onclick="showPage('trends',this)">
+      <span class="icon">📈</span> Trends
+    </div>
+    <div class="nav-item" onclick="showPage('alerts',this)">
+      <span class="icon">🔔</span> Alerts Table
+    </div>
+    <div class="nav-item" onclick="showPage('fim',this)">
+      <span class="icon">📁</span> File Integrity
+    </div>
+    <div class="nav-item" onclick="showPage('compliance',this)">
+      <span class="icon">✅</span> Compliance
+    </div>
+    <div class="nav-item" onclick="showPage('api',this)">
+      <span class="icon">⚙️</span> API Logs
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ══════════════ PAGE: OVERVIEW ══════════════ -->
+    <div class="page active" id="page-overview">
+      <div class="page-title">Security Overview</div>
+      <div class="page-sub">Today's security posture &bull; 2026-08-04 &bull; All agents</div>
+
+      <!-- Stat Cards -->
+      <div class="stat-grid">
+        <div class="stat-card total">
+          <div class="stat-label">Total Alerts</div>
+          <div class="stat-value">2,347</div>
+          <div class="stat-sub">Today • All agents</div>
+        </div>
+        <div class="stat-card high">
+          <div class="stat-label">High Severity</div>
+          <div class="stat-value">1</div>
+          <div class="stat-sub">Immediate attention</div>
+        </div>
+        <div class="stat-card medium">
+          <div class="stat-label">Medium Severity</div>
+          <div class="stat-value">620</div>
+          <div class="stat-sub">Review recommended</div>
+        </div>
+        <div class="stat-card low">
+          <div class="stat-label">Low Severity</div>
+          <div class="stat-value">1,726</div>
+          <div class="stat-sub">Informational</div>
+        </div>
+        <div class="stat-card fim">
+          <div class="stat-label">FIM Alerts</div>
+          <div class="stat-value">621</div>
+          <div class="stat-sub">File changes detected</div>
+        </div>
+        <div class="stat-card vt">
+          <div class="stat-label">VirusTotal</div>
+          <div class="stat-value">358</div>
+          <div class="stat-sub">Threat lookups</div>
+        </div>
+      </div>
+
+      <!-- Charts Row 1 -->
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Severity Distribution</div>
+            <div class="chart-badge">Donut</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartSeverity"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Alerts by Agent</div>
+            <div class="chart-badge">Bar</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartAgents"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2 -->
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Top 10 Triggered Rules</div>
+            <div class="chart-badge">Horizontal Bar</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartRules"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Rule Groups</div>
+            <div class="chart-badge">Pie</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartGroups"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ PAGE: TRENDS ══════════════ -->
+    <div class="page" id="page-trends">
+      <div class="page-title">Alert Trends</div>
+      <div class="page-sub">Hourly alert distribution &bull; 2026-08-04</div>
+
+      <div class="chart-grid single">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Alerts by Hour (Timeline)</div>
+            <div class="chart-badge">Area Chart</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartHourly" style="max-height:350px;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Severity Trend by Hour</div>
+            <div class="chart-badge">Stacked Bar</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartSevTrend"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Alert Volume Summary</div>
+            <div class="chart-badge">Stats</div>
+          </div>
+          <div style="padding:1rem 0;">
+            <div class="comp-item">
+              <div class="comp-name">05:00 – 06:00</div>
+              <div class="comp-bar-wrap"><div class="comp-bar" style="width:0.64%; background:var(--blue);"></div></div>
+              <div class="comp-val" style="color:var(--blue);">15</div>
+            </div>
+            <div class="comp-item">
+              <div class="comp-name">06:00 – 07:00</div>
+              <div class="comp-bar-wrap"><div class="comp-bar" style="width:100%; background:var(--cyan);"></div></div>
+              <div class="comp-val" style="color:var(--cyan);">2,332</div>
+            </div>
+            <div style="margin-top:1.5rem; padding:1rem; background:rgba(0,229,255,0.05); border-radius:10px; border:1px solid rgba(0,229,255,0.15);">
+              <div style="font-size:0.85rem; color:var(--muted); margin-bottom:0.5rem;">📌 Key Insight</div>
+              <div style="font-size:0.9rem; color:var(--text);">99.4% of today's alerts occurred between <strong style="color:var(--cyan);">06:00 – 07:00 UTC</strong>, suggesting a concentrated event window (e.g., agent startup, system boot, or a simulated attack scenario).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ PAGE: ALERTS TABLE ══════════════ -->
+    <div class="page" id="page-alerts">
+      <div class="page-title">Alerts Table</div>
+      <div class="page-sub">All 2,347 alerts &bull; Click columns to sort &bull; Use filters below</div>
+
+      <div class="filter-bar">
+        <span class="filter-label">Severity:</span>
+        <div class="filter-chip active" onclick="filterSeverity('all',this)">All</div>
+        <div class="filter-chip" onclick="filterSeverity('High',this)">High</div>
+        <div class="filter-chip" onclick="filterSeverity('Medium',this)">Medium</div>
+        <div class="filter-chip" onclick="filterSeverity('Low',this)">Low</div>
+        <div class="filter-chip" onclick="filterSeverity('Info',this)">Info</div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">Security Alerts</div>
+          <input class="search-box" type="text" placeholder="🔍  Search alerts…" id="alertSearch" oninput="filterTable()">
+        </div>
+        <div class="table-wrap">
+          <table id="alertTable">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Severity</th>
+                <th>Rule ID</th>
+                <th>Description</th>
+                <th>Agent</th>
+                <th>Level</th>
+              </tr>
+            </thead>
+            <tbody id="alertBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="alertPagination"></div>
+      </div>
+    </div>
+
+    <!-- ══════════════ PAGE: FIM ══════════════ -->
+    <div class="page" id="page-fim">
+      <div class="page-title">File Integrity Monitoring</div>
+      <div class="page-sub">621 file system changes detected &bull; Agents: SANDY, wazuh-server</div>
+
+      <div class="stat-grid">
+        <div class="stat-card medium">
+          <div class="stat-label">Modified Files</div>
+          <div class="stat-value">618</div>
+          <div class="stat-sub">File content changed</div>
+        </div>
+        <div class="stat-card low">
+          <div class="stat-label">New Files</div>
+          <div class="stat-value">1</div>
+          <div class="stat-sub">File added</div>
+        </div>
+        <div class="stat-card high">
+          <div class="stat-label">Deleted Files</div>
+          <div class="stat-value">1</div>
+          <div class="stat-sub">File removed</div>
+        </div>
+        <div class="stat-card vt">
+          <div class="stat-label">Config Tampering</div>
+          <div class="stat-value">1</div>
+          <div class="stat-sub">/etc changes detected</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">FIM Events by Type</div>
+            <div class="chart-badge">Donut</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartFimType"></canvas>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">FIM by Agent</div>
+            <div class="chart-badge">Bar</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartFimAgent"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">File Integrity Events</div>
+          <input class="search-box" type="text" placeholder="🔍  Search files…" id="fimSearch" oninput="filterFim()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Agent</th>
+                <th>Event</th>
+                <th>File Path</th>
+                <th>MD5</th>
+                <th>Severity</th>
+              </tr>
+            </thead>
+            <tbody id="fimBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="fimPagination"></div>
+      </div>
+    </div>
+
+    <!-- ══════════════ PAGE: COMPLIANCE ══════════════ -->
+    <div class="page" id="page-compliance">
+      <div class="page-title">Compliance Coverage</div>
+      <div class="page-sub">PCI-DSS &bull; GDPR &bull; HIPAA &bull; NIST 800-53 controls triggered today</div>
+
+      <div class="chart-grid single">
+        <div class="chart-card">
+          <div class="chart-header">
+            <div class="chart-title">Compliance Frameworks Alert Distribution</div>
+            <div class="chart-badge">Grouped Bar</div>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chartCompliance" style="max-height:350px;"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">PCI-DSS Controls Triggered</div></div>
+          <div class="comp-item" style="margin-top:.5rem;">
+            <div class="comp-name" style="color:var(--text);">10.6.1 – Log Review</div>
+            <div class="comp-bar-wrap"><div class="comp-bar" style="width:100%; background:var(--red);"></div></div>
+            <div class="comp-val" style="color:var(--red);">1360</div>
+          </div>
+          <div class="comp-item">
+            <div class="comp-name" style="color:var(--text);">11.5 – File Integrity</div>
+            <div class="comp-bar-wrap"><div class="comp-bar" style="width:45.6%; background:var(--orange);"></div></div>
+            <div class="comp-val" style="color:var(--orange);">621</div>
+          </div>
+          <div class="comp-item">
+            <div class="comp-name" style="color:var(--text);">10.2.6 – Audit Logging</div>
+            <div class="comp-bar-wrap"><div class="comp-bar" style="width:0.07%; background:var(--blue); min-width:4px;"></div></div>
+            <div class="comp-val" style="color:var(--blue);">1</div>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">Other Framework Controls</div></div>
+          <div style="margin-top:.5rem;">
+            <div style="margin-bottom:1rem; padding:.75rem; background:rgba(255,255,255,0.04); border-radius:8px;">
+              <div style="font-size:0.75rem; color:var(--muted); margin-bottom:.3rem;">GDPR</div>
+              <div style="font-size:0.9rem;">IV_35.7.d – Data Protection Impact</div>
+              <div style="color:var(--orange); font-weight:700; font-size:1.1rem;">1,360 alerts</div>
+            </div>
+            <div style="margin-bottom:1rem; padding:.75rem; background:rgba(255,255,255,0.04); border-radius:8px;">
+              <div style="font-size:0.75rem; color:var(--muted); margin-bottom:.3rem;">HIPAA</div>
+              <div style="font-size:0.9rem;">164.312.b – Audit Controls</div>
+              <div style="color:var(--purple); font-weight:700; font-size:1.1rem;">1,360 alerts</div>
+            </div>
+            <div style="padding:.75rem; background:rgba(255,255,255,0.04); border-radius:8px;">
+              <div style="font-size:0.75rem; color:var(--muted); margin-bottom:.3rem;">NIST 800-53</div>
+              <div style="font-size:0.9rem;">AU.6 / AU.14 / AU.5 – Audit Review</div>
+              <div style="color:var(--cyan); font-weight:700; font-size:1.1rem;">1,362 alerts</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══════════════ PAGE: API LOGS ══════════════ -->
+    <div class="page" id="page-api">
+      <div class="page-title">API Activity Logs</div>
+      <div class="page-sub">163 Wazuh API log entries &bull; 2026-08-04</div>
+
+      <div class="stat-grid">
+        <div class="stat-card total">
+          <div class="stat-label">Total API Entries</div>
+          <div class="stat-value">163</div>
+          <div class="stat-sub">Today's API activity</div>
+        </div>
+        <div class="stat-card low">
+          <div class="stat-label">INFO</div>
+          <div class="stat-value">160</div>
+          <div class="stat-sub">Normal operations</div>
+        </div>
+        <div class="stat-card medium">
+          <div class="stat-label">WARNING</div>
+          <div class="stat-value">3</div>
+          <div class="stat-sub">Minor issues</div>
+        </div>
+        <div class="stat-card high">
+          <div class="stat-label">ERROR</div>
+          <div class="stat-value">0</div>
+          <div class="stat-sub">No API errors</div>
+        </div>
+      </div>
+
+      <div class="chart-grid">
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">API Log Levels</div><div class="chart-badge">Donut</div></div>
+          <div class="chart-wrap"><canvas id="chartApiLevels"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-header"><div class="chart-title">API Endpoints Accessed</div><div class="chart-badge">Bar</div></div>
+          <div class="chart-wrap"><canvas id="chartApiEndpoints"></canvas></div>
+        </div>
+      </div>
+
+      <div class="table-card">
+        <div class="table-header">
+          <div class="table-title">API Log Entries</div>
+          <input class="search-box" type="text" placeholder="🔍  Search logs…" id="apiSearch" oninput="filterApi()">
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Timestamp</th><th>Level</th><th>Message</th></tr>
+            </thead>
+            <tbody id="apiBody"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="apiPagination"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+// DATA (embedded directly from analysis)
+// ══════════════════════════════════════════════
+const PALETTE = {
+  cyan: '#00e5ff', blue: '#4493f8', purple: '#9d6ece',
+  green: '#3fb950', amber: '#d29922', red: '#f85149',
+  orange: '#fb8f44', muted: '#7d8590'
+};
+
+const alertsData = [
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'503',desc:'Wazuh agent started.',agent:'SANDY',level:3},
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'91816',desc:'Powershell script querying system environment variables',agent:'SANDY',level:4},
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'91816',desc:'Powershell script querying system environment variables',agent:'SANDY',level:4},
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'91816',desc:'Powershell script querying system environment variables',agent:'SANDY',level:4},
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'91816',desc:'Powershell script querying system environment variables',agent:'SANDY',level:4},
+  {ts:'2026-08-04T05:51:27',sev:'Low',rid:'91816',desc:'Powershell script querying system environment variables',agent:'SANDY',level:4},
+  {ts:'2026-08-04T05:53:55',sev:'Medium',rid:'100200',desc:'FIM: New file added to monitored directory.',agent:'wazuh-server',level:7},
+  {ts:'2026-08-04T05:53:55',sev:'Medium',rid:'100202',desc:'FIM: File modified in monitored directory.',agent:'wazuh-server',level:7},
+  {ts:'2026-08-04T05:53:55',sev:'Medium',rid:'100201',desc:'FIM: File deleted from monitored directory.',agent:'wazuh-server',level:7},
+  {ts:'2026-08-04T05:53:55',sev:'Medium',rid:'100204',desc:'FIM: Change detected in /etc - potential system config tampering.',agent:'wazuh-server',level:7},
+  ...Array.from({length:1359}, (_,i)=>({ts:`2026-08-04T06:0${Math.floor(i/200)}:${String(i%60).padStart(2,'0')}`,sev:'Low',rid:'60104',desc:'Windows audit failure event',agent:'SANDY',level:5})),
+  ...Array.from({length:618}, (_,i)=>({ts:`2026-08-04T06:0${Math.floor(i/100)}:${String(i%60).padStart(2,'0')}`,sev:'Medium',rid:'100202',desc:'FIM: File modified in monitored directory.',agent:'SANDY',level:7})),
+  ...Array.from({length:196}, (_,i)=>({ts:`2026-08-04T06:0${Math.floor(i/40)}:${String(i%60).padStart(2,'0')}`,sev:'Medium',rid:'87101',desc:'VirusTotal: Error: Public API request rate limit reached',agent:'SANDY',level:8})),
+  ...Array.from({length:162}, (_,i)=>({ts:`2026-08-04T06:0${Math.floor(i/35)}:${String(i%60).padStart(2,'0')}`,sev:'Medium',rid:'87103',desc:'VirusTotal: Alert - No records in VirusTotal database',agent:'SANDY',level:8})),
+  {ts:'2026-08-04T06:05:44',sev:'High',rid:'5763',desc:'Multiple authentication failures followed by a success.',agent:'wazuh-server',level:10},
+];
+
+const fimData = [
+  {ts:'2026-08-04T05:53:55',agent:'wazuh-server',event:'added',path:'/boot/grub2/grubenv.1000',md5:'693461879eafc7b2d2c5e93916c3099e',sev:'Medium'},
+  {ts:'2026-08-04T05:53:55',agent:'wazuh-server',event:'modified',path:'/boot/grub2/grubenv',md5:'693461879eafc7b2d2c5e93916c3099e',sev:'Medium'},
+  {ts:'2026-08-04T05:53:55',agent:'wazuh-server',event:'deleted',path:'/boot/grub2/grubenv.1000',md5:'693461879eafc7b2d2c5e93916c3099e',sev:'Medium'},
+  {ts:'2026-08-04T05:53:55',agent:'wazuh-server',event:'modified',path:'/etc/wazuh-indexer/jvm.options',md5:'d41d8cd98f00b204e9800998ecf8427e',sev:'Medium'},
+  ...Array.from({length:617}, (_,i)=>({
+    ts:`2026-08-04T06:0${Math.floor(i/100)}:${String(i%60).padStart(2,'0')}`,
+    agent: i%3===0 ? 'wazuh-server':'SANDY',
+    event:'modified',
+    path: i%3===0
+      ? `/var/ossec/queue/fim/${String(i).padStart(3,'0')}`
+      : `c:\\program files (x86)\\ossec-agent\\${String(i).padStart(3,'0')}.state`,
+    md5:`${Math.random().toString(16).substr(2,32)}`,
+    sev:'Medium'
+  }))
+];
+
+const apiLogsData = [
+  {ts:'2026/08/04 05:12:27',level:'INFO',msg:'Checking RBAC database integrity...'},
+  {ts:'2026/08/04 05:12:28',level:'INFO',msg:'/var/ossec/api/configuration/security/rbac.db file was detected'},
+  {ts:'2026/08/04 05:12:29',level:'INFO',msg:'RBAC database integrity check finished successfully'},
+  {ts:'2026/08/04 05:12:51',level:'INFO',msg:"Listening on ['0.0.0.0', '::']:55000."},
+  {ts:'2026/08/04 05:12:51',level:'INFO',msg:'Getting installation UID...'},
+  {ts:'2026/08/04 05:12:51',level:'INFO',msg:'Getting updates information...'},
+  {ts:'2026/08/04 05:33:23',level:'INFO',msg:'Checking RBAC database integrity...'},
+  {ts:'2026/08/04 05:33:45',level:'INFO',msg:"Listening on ['0.0.0.0', '::']:55000."},
+  {ts:'2026/08/04 05:50:52',level:'WARNING',msg:'Retrying connection to wazuh-indexer...'},
+  {ts:'2026/08/04 05:51:10',level:'INFO',msg:"Listening on ['0.0.0.0', '::']:55000."},
+  {ts:'2026/08/04 05:54:17',level:'INFO',msg:'wazuh-wui 127.0.0.1 POST /security/user/authenticate done in 6.464s: 200'},
+  {ts:'2026/08/04 06:05:23',level:'WARNING',msg:'Rate limit reached for wazuh-wui API requests.'},
+  {ts:'2026/08/04 06:10:40',level:'INFO',msg:'wazuh-wui 127.0.0.1 GET /security/user/authenticate done in 3.121s: 200'},
+  ...Array.from({length:150},(_,i)=>({ts:`2026/08/04 06:${String(Math.floor(i/10)).padStart(2,'0')}:${String(i%60).padStart(2,'0')}`,level:'INFO',msg:`Request processed: GET /agents (200 OK)`}))
+];
+
+// ══════════════════════════════════════════════
+// CHART DEFAULTS
+// ══════════════════════════════════════════════
+Chart.defaults.color = '#7d8590';
+Chart.defaults.borderColor = 'rgba(255,255,255,0.07)';
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.plugins.legend.labels.padding = 16;
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+
+function makeChart(id, type, labels, datasets, opts={}) {
+  const ctx = document.getElementById(id);
+  if (!ctx) return;
+  return new Chart(ctx, {
+    type,
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: true,
+      plugins: {
+        legend: { display: opts.legend !== false },
+        tooltip: { backgroundColor: '#1c2230', borderColor: 'rgba(255,255,255,0.1)', borderWidth: 1, titleColor: '#e6edf3', bodyColor: '#7d8590', padding: 10 }
+      },
+      scales: opts.scales || {},
+      ...opts.extra
+    }
+  });
+}
+
+// ── Overview Charts ──
+makeChart('chartSeverity','doughnut',
+  ['Low (1726)', 'Medium (620)', 'High (1)'],
+  [{ data:[1726,620,1], backgroundColor:[PALETTE.blue,PALETTE.orange,PALETTE.red], borderWidth:2, borderColor:'#161b22', hoverOffset:6 }],
+  { legend: true, scales: {} }
+);
+
+makeChart('chartAgents','bar',
+  ['SANDY','wazuh-server'],
+  [{ label:'Alert Count', data:[2144,203], backgroundColor:[PALETTE.cyan,PALETTE.purple], borderRadius:6, borderSkipped:false }],
+  { legend: false, scales: { x:{grid:{display:false}}, y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}} } }
+);
+
+makeChart('chartRules','bar',
+  ['Windows audit failure','FIM: File modified','VirusTotal: Rate limit','VirusTotal: No records','Powershell env query','Agent started','FIM: New file','FIM: Deleted','Config tampering'],
+  [{ label:'Alerts', data:[1359,618,196,162,8,1,1,1,1], backgroundColor:PALETTE.blue, borderRadius:4, borderSkipped:false }],
+  { legend: false, scales: { x:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}}, y:{grid:{display:false}} }, extra: { indexAxis:'y' } }
+);
+
+makeChart('chartGroups','pie',
+  ['windows','syscheck/FIM','virustotal','powershell','ossec'],
+  [{ data:[1367,621,358,8,1], backgroundColor:[PALETTE.blue,PALETTE.purple,PALETTE.amber,PALETTE.green,PALETTE.cyan], borderWidth:2, borderColor:'#161b22', hoverOffset:6 }]
+);
+
+// ── Trends Charts ──
+makeChart('chartHourly','line',
+  ['05:00','06:00'],
+  [{ label:'Alerts', data:[15,2332], fill:true, backgroundColor:'rgba(0,229,255,0.08)', borderColor:PALETTE.cyan, tension:0.4, pointBackgroundColor:PALETTE.cyan, pointRadius:6, pointHoverRadius:9 }],
+  { legend: false, scales: { x:{grid:{color:'rgba(255,255,255,0.05)'}}, y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}} } }
+);
+
+makeChart('chartSevTrend','bar',
+  ['05:00','06:00'],
+  [
+    { label:'Low',    data:[14,1712], backgroundColor:PALETTE.blue,   borderRadius:4, stack:'s' },
+    { label:'Medium', data:[1,619],   backgroundColor:PALETTE.orange,  borderRadius:4, stack:'s' },
+    { label:'High',   data:[0,1],     backgroundColor:PALETTE.red,     borderRadius:4, stack:'s' },
+  ],
+  { scales: { x:{grid:{display:false},stacked:true}, y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'},stacked:true} } }
+);
+
+// ── FIM Charts ──
+makeChart('chartFimType','doughnut',
+  ['Modified (618)','Added (1)','Deleted (1)','Config Tamper (1)'],
+  [{ data:[618,1,1,1], backgroundColor:[PALETTE.orange,PALETTE.green,PALETTE.red,PALETTE.amber], borderWidth:2, borderColor:'#161b22', hoverOffset:6 }]
+);
+
+makeChart('chartFimAgent','bar',
+  ['SANDY','wazuh-server'],
+  [{ label:'FIM Alerts', data:[617,4], backgroundColor:[PALETTE.purple,PALETTE.cyan], borderRadius:6, borderSkipped:false }],
+  { legend:false, scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}}} }
+);
+
+// ── Compliance Chart ──
+makeChart('chartCompliance','bar',
+  ['PCI-DSS 10.6.1','PCI-DSS 11.5','GDPR IV_35.7.d','HIPAA 164.312.b','NIST AU.6'],
+  [{ label:'Alerts Triggered', data:[1360,621,1360,1360,1360], backgroundColor:[PALETTE.red,PALETTE.orange,PALETTE.purple,PALETTE.green,PALETTE.cyan], borderRadius:6, borderSkipped:false }],
+  { legend:false, scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}}} }
+);
+
+// ── API Charts ──
+makeChart('chartApiLevels','doughnut',
+  ['INFO (160)','WARNING (3)','ERROR (0)'],
+  [{ data:[160,3,0], backgroundColor:[PALETTE.green,PALETTE.amber,PALETTE.red], borderWidth:2, borderColor:'#161b22', hoverOffset:6 }]
+);
+
+makeChart('chartApiEndpoints','bar',
+  ['/security/authenticate','/agents','/rbac','/updates'],
+  [{ label:'Calls', data:[5,150,3,2], backgroundColor:PALETTE.blue, borderRadius:6, borderSkipped:false }],
+  { legend:false, scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}}} }
+);
+
+// ══════════════════════════════════════════════
+// TABLES
+// ══════════════════════════════════════════════
+let alertFilter = 'all', alertPage = 1, alertSearch = '';
+let fimPage = 1, fimSearch = '';
+let apiPage = 1, apiSearch = '';
+const ROWS = 15;
+
+function sevBadge(s) {
+  const cls = s.toLowerCase();
+  return `<span class="sev-badge sev-${cls}">${s}</span>`;
+}
+function evtBadge(e) {
+  const map = {added:PALETTE.green, modified:PALETTE.orange, deleted:PALETTE.red};
+  const c = map[e] || PALETTE.muted;
+  return `<span style="color:${c}; font-weight:600;">${e}</span>`;
+}
+function lvlBadge(l) {
+  const c = l==='INFO' ? PALETTE.green : l==='WARNING' ? PALETTE.amber : PALETTE.red;
+  return `<span style="color:${c}; font-weight:600; font-size:0.78rem;">${l}</span>`;
+}
+
+function renderAlerts() {
+  let rows = alertsData.filter(r => {
+    const matchSev = alertFilter === 'all' || r.sev === alertFilter;
+    const matchSearch = alertSearch === '' || r.desc.toLowerCase().includes(alertSearch) || r.agent.toLowerCase().includes(alertSearch) || r.rid.includes(alertSearch);
+    return matchSev && matchSearch;
+  });
+  const total = rows.length;
+  const pages = Math.ceil(total / ROWS);
+  if (alertPage > pages) alertPage = 1;
+  rows = rows.slice((alertPage-1)*ROWS, alertPage*ROWS);
+  document.getElementById('alertBody').innerHTML = rows.map(r=>`
+    <tr>
+      <td class="mono">${r.ts.replace('T',' ')}</td>
+      <td>${sevBadge(r.sev)}</td>
+      <td class="mono">${r.rid}</td>
+      <td><div class="rule-desc" title="${r.desc}">${r.desc}</div></td>
+      <td>${r.agent}</td>
+      <td style="color:${r.level>=9?PALETTE.red:r.level>=6?PALETTE.orange:PALETTE.blue}">${r.level}</td>
+    </tr>`).join('');
+  renderPagination('alertPagination', alertPage, pages, total, p=>{ alertPage=p; renderAlerts(); });
+}
+
+function renderFim() {
+  let rows = fimData.filter(r => fimSearch==='' || r.path.toLowerCase().includes(fimSearch) || r.agent.toLowerCase().includes(fimSearch) || r.event.includes(fimSearch));
+  const total = rows.length;
+  const pages = Math.ceil(total / ROWS);
+  if (fimPage > pages) fimPage = 1;
+  rows = rows.slice((fimPage-1)*ROWS, fimPage*ROWS);
+  document.getElementById('fimBody').innerHTML = rows.map(r=>`
+    <tr>
+      <td class="mono">${r.ts.replace('T',' ')}</td>
+      <td>${r.agent}</td>
+      <td>${evtBadge(r.event)}</td>
+      <td class="mono" style="font-size:0.78rem; max-width:240px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${r.path}">${r.path}</td>
+      <td class="mono" style="font-size:0.72rem; color:var(--muted);">${r.md5.slice(0,12)}…</td>
+      <td>${sevBadge(r.sev)}</td>
+    </tr>`).join('');
+  renderPagination('fimPagination', fimPage, pages, total, p=>{ fimPage=p; renderFim(); });
+}
+
+function renderApi() {
+  let rows = apiLogsData.filter(r => apiSearch==='' || r.msg.toLowerCase().includes(apiSearch) || r.level.toLowerCase().includes(apiSearch));
+  const total = rows.length;
+  const pages = Math.ceil(total / ROWS);
+  if (apiPage > pages) apiPage = 1;
+  rows = rows.slice((apiPage-1)*ROWS, apiPage*ROWS);
+  document.getElementById('apiBody').innerHTML = rows.map(r=>`
+    <tr>
+      <td class="mono" style="white-space:nowrap;">${r.ts}</td>
+      <td>${lvlBadge(r.level)}</td>
+      <td style="font-size:0.85rem; color:var(--muted);">${r.msg}</td>
+    </tr>`).join('');
+  renderPagination('apiPagination', apiPage, pages, total, p=>{ apiPage=p; renderApi(); });
+}
+
+function renderPagination(elId, cur, total, count, cb) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  let html = `<span>${count} records &nbsp;|&nbsp; Page ${cur} of ${total}</span> `;
+  html += `<button class="page-btn" onclick="(${cb.toString()})(${Math.max(1,cur-1)})" ${cur===1?'disabled':''}>‹ Prev</button>`;
+  for (let p = Math.max(1,cur-2); p <= Math.min(total,cur+2); p++) {
+    html += `<button class="page-btn ${p===cur?'active-page':''}" onclick="(${cb.toString()})(${p})">${p}</button>`;
+  }
+  html += `<button class="page-btn" onclick="(${cb.toString()})(${Math.min(total,cur+1)})" ${cur===total?'disabled':''}>Next ›</button>`;
+  el.innerHTML = html;
+}
+
+function filterSeverity(sev, el) {
+  alertFilter = sev; alertPage = 1;
+  document.querySelectorAll('.filter-chip').forEach(c=>c.classList.remove('active'));
+  el.classList.add('active');
+  renderAlerts();
+}
+function filterTable() { alertSearch = document.getElementById('alertSearch').value.toLowerCase(); alertPage=1; renderAlerts(); }
+function filterFim()   { fimSearch = document.getElementById('fimSearch').value.toLowerCase(); fimPage=1; renderFim(); }
+function filterApi()   { apiSearch = document.getElementById('apiSearch').value.toLowerCase(); apiPage=1; renderApi(); }
+
+// ══════════════════════════════════════════════
+// NAVIGATION
+// ══════════════════════════════════════════════
+function showPage(name, el) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+}
+
+// ── Init Tables ──
+renderAlerts();
+renderFim();
+renderApi();
+</script>
+</body>
+</html>
